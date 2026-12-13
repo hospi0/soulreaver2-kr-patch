@@ -3,6 +3,7 @@ r"""ISO 빌드 — 2026-12-13 PoC. 원본 ISO 복사본에 제자리 수정(원�
   SLUS_201.65 : 같은 크기 제자리(LBA 337).
   locals.bin  : BIGFILE 끝(0x541ED000, 0x800 정렬)에 무압축으로 덧붙임 → 항목 {풀린 크기, 새 오프셋, 압축 0} · BIGFILE 크기 늘림(ISO9660+UDF).
                 덮는 자리 = BIGFILE 뒤 목록 밖 채움 자료(PSS 꼴, 78 MB) 앞부분.
+  동영상     : work/build/movie/<이름>.PSS(tools/moviesub.py, 원본과 같은 크기) → ISO PSS/<이름>.PSS 원래 자리 덮어쓰기(2026-12-13).
   python tools/discbuild.py            # 검사만
   python tools/discbuild.py --write <출력 ISO>"""
 import os, sys, struct, shutil, hashlib
@@ -49,8 +50,16 @@ def plan():
     return dict(items=items, new_size=new_size, elf=elf, n=len(items))
 
 
+def movies():
+    d = os.path.join(ROOT, 'work', 'build', 'movie')
+    if not os.path.isdir(d): return {}
+    return {('PSS/EXTRAS/' if fn.startswith('OUTAKES') else 'PSS/') + fn: os.path.join(d, fn)   # 실수 장면은 EXTRAS 아래
+            for fn in sorted(os.listdir(d)) if fn.endswith('.PSS')}
+
+
 def write(out):
     p = plan()
+    M = movies()
     shutil.copyfile(B.ISO, out)
     with open(out, 'r+b') as f:
         fs = isofs.IsoFs(f)
@@ -60,6 +69,12 @@ def write(out):
             f.seek(B.BIG_LBA * 2048 + o); f.write(data)
             f.seek(ep); f.write(struct.pack('<3I', len(data), o, 0))
         fs.set_file('BIGFILE.DAT', B.BIG_LBA, p['new_size'])
+        big0, big1 = B.BIG_LBA * 2048, B.BIG_LBA * 2048 + p['new_size']
+        for path, fp in M.items():
+            lba, sz, _ = fs.iso[path]; data = open(fp, 'rb').read()
+            assert len(data) == sz, (path, len(data), sz)
+            assert lba * 2048 + sz <= big0 or lba * 2048 >= big1, ('BIGFILE 구역과 겹침', path)
+            f.seek(lba * 2048); f.write(data)
     # 되읽기 검산
     with open(out, 'rb') as f:
         fs = isofs.IsoFs(f)
@@ -68,6 +83,9 @@ def write(out):
             f.seek(ep); u, o, c = struct.unpack('<3I', f.read(12)); assert (u, o, c) == (len(data), o0, 0), path
             f.seek(B.BIG_LBA * 2048 + o); assert f.read(u) == data, path
         lba, sz, _ = fs.iso['SLUS_201.65']; f.seek(lba * 2048); assert f.read(sz) == p['elf']
+        for path, fp in M.items():
+            lba, sz, _ = fs.iso[path]; f.seek(lba * 2048); assert f.read(sz) == open(fp, 'rb').read(), path
+    print('동영상 %d편 덮어씀' % len(M), ' '.join(k.split('/')[-1][:-4] for k in M))
     h = hashlib.md5()
     with open(out, 'rb') as f:
         for b in iter(lambda: f.read(1 << 24), b''): h.update(b)
