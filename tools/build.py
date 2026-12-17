@@ -35,7 +35,9 @@ def tw(t):
     global WIDTH
     if WIDTH is None:
         import json; WIDTH = {int(k): v for k, v in json.load(open(os.path.join(ROOT, 'data', 'ascii_width.json'))).items()}
-    return sum(22 if 0xAC00 <= ord(c) <= 0xD7A3 else WIDTH.get(ord(c), 0) for c in t)
+    base = sum(22 if 0xAC00 <= ord(c) <= 0xD7A3 else WIDTH.get(ord(c), 0) for c in t)
+    # ★부호 오른쪽 여백(전프로젝트 12-17, 모듈 KWIDTH·KCHAR 와 같은 규칙): , . ! ? : ; 뒤가 끝·공백·부호·따옴표·괄호가 아니면 표 단위 8
+    return base + 8 * sum(1 for i, c in enumerate(t[:-1]) if c in ',.!?:;' and t[i + 1] not in ' \n,.!?:;\'")')
 
 
 def wrap_lines(t, n):

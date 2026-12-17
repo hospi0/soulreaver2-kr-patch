@@ -1,6 +1,6 @@
 # 레거시 오브 케인: 소울 리버 2 (PS2 북미판 v2.00) 한글 패치
 
-Legacy of Kain: Soul Reaver 2 (USA) (v2.00) PS2판의 시험 단계(v0.9) 한글 패치입니다. 배포 묶음(xdelta)은 릴리즈에 있습니다.
+Legacy of Kain: Soul Reaver 2 (USA) (v2.00) PS2판의 한글 패치(v0.91)입니다. 배포 묶음(xdelta)은 릴리즈에 있습니다.
 
 ## 바뀌는 것
 
@@ -12,7 +12,7 @@ Legacy of Kain: Soul Reaver 2 (USA) (v2.00) PS2판의 시험 단계(v0.9) 한글
 ## 폴더
 
 - `tools/` — BIGFILE·LZRW1 풀기, 경로 해시, 한글 글자 장(`krfont2.py`), 훅 모듈(`module2.py`), 빌드(`build.py`), 디스크 빌드(`discbuild.py`),
-  대본 쪽(`dcpage.py`·`dc_render.py`), 특전 쪽(`bonus32.py`·`bonus_render.py`), 소리 풀기(`stradpcm.py`), 배포(`make_dist.py`)
+  대본 쪽(`dcpage.py`·`dc_render.py`), 특전 쪽(`bonus32.py`·`bonus_render.py`), 소리 풀기(`stradpcm.py`), 동영상 자막(`moviesub.py`·`moviesub_gop.py`), 배포(`make_dist.py`)
 - `docs/` — 조사·작업 기록, 용어·말투
 
 원본 게임 데이터(ROM·그림·음성·영상·대사 원문)는 들어 있지 않습니다.

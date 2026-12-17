@@ -4,7 +4,7 @@ r"""배포 묶음 — dist/SoulReaver2_PS2_KR_<버전>/ : xdelta + xdelta.exe + 
 readme 머리 = 하스피 양식(«N개의 트랙으로 이루어진 <파일> 의 트랙 1번에 패치하시면 됩니다.» + 원본md5·패치md5(결과 ISO md5) + «입니다»)."""
 import hashlib, os, shutil, subprocess, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-VER = 'v0.9'
+VER = 'v0.91'
 NAME = 'Legacy of Kain - Soul Reaver 2 (USA) (v2.00).iso'
 SRC = os.path.join(r'C:\claude\roms\ps2', NAME)
 OUT = os.path.join(ROOT, 'work', 'out', NAME)
@@ -55,7 +55,7 @@ README = """1개의 트랙으로 이루어진 {name} 의 트랙 1번에 패치�
 
 [ 알려진 점 ]
 
-  - 시험 단계 패치입니다. 전체 플레이 검증을 마치지 않았습니다. 잘못된 곳을 알려 주시면 고치겠습니다.
+  - 잘못된 곳을 알려 주시면 고치겠습니다.
   - 음성은 원본 영어 그대로입니다. 비명·웃음처럼 말이 아닌 소리는 자막이 없습니다.
   - 동영상 자막은 화면에 구워 넣었습니다. 실수 장면 모음 중 알아듣기 어려운 몇 마디(테이크 번호 등)는 자막이 없습니다.
   - 엔딩 스태프 롤은 원문 그대로입니다.

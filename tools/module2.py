@@ -13,7 +13,10 @@ import keystone
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 
 KW = 22
-SUB_Y = 352
+SUB_Y = 399      # 두 줄 쪽 첫 줄 위(448 기준) — 12-17 하스피 «밑 빈 공간에» (예전 352). 아래 검은 띠 391.6~448, 줄 간격 24, 글자 높이 ≈17
+SUB_Y1 = 411     # 한 줄 쪽
+PADT = 8         # ★전프로젝트(12-17) 부호 오른쪽 여백: 표 단위 8 = 6.4 px = 공백(11 px)×0.6 — 부호 뒤가 끝·줄바꿈·공백·부호면 없음
+PADF = 0x40CCCCCD  # 6.4f
 ORIG = dict(FLUSH=0x12D178, CHAR=0x12D650, WIDTH=0x12D5B8)
 LBASE = 0x2EADA0            # locals 머리 포인터 전역
 FONTH = 0x268D08            # 글꼴 텍스처 핸들 전역
@@ -142,8 +145,19 @@ f_pl:
   nop
   lw $a0, 8($t6)
   addu $a0, $a0, $t9
-  jal 0x12d438
+  move $t7, $a0
+  addiu $a1, $zero, SUB_Y1
+f_nl:
+  lbu $t8, 0($t7)
+  beqz $t8, f_go
+  addiu $t7, $t7, 1
+  addiu $t8, $t8, -10
+  bnez $t8, f_nl
+  nop
   addiu $a1, $zero, SUB_Y
+f_go:
+  jal 0x12d438
+  nop
   b f_done
   nop
 f_pn:
@@ -269,6 +283,63 @@ c_zero:
   jr $ra
   nop
 c_orig:
+  addiu $t1, $zero, 0x2c
+  beq $t0, $t1, c_p
+  addiu $t1, $zero, 0x2e
+  beq $t0, $t1, c_p
+  addiu $t1, $zero, 0x21
+  beq $t0, $t1, c_p
+  addiu $t1, $zero, 0x3f
+  beq $t0, $t1, c_p
+  addiu $t1, $zero, 0x3a
+  beq $t0, $t1, c_p
+  addiu $t1, $zero, 0x3b
+  beq $t0, $t1, c_p
+  nop
+  j 0x12d650
+  nop
+c_p:
+  lbu $t2, 1($s0)
+  addiu $t1, $zero, 0x0
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0xa
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x20
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x2c
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x2e
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x21
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x3f
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x3a
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x3b
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x27
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x22
+  beq $t2, $t1, c_nopad
+  addiu $t1, $zero, 0x29
+  beq $t2, $t1, c_nopad
+  nop
+  addiu $sp, $sp, -16
+  sw $ra, 12($sp)
+  jal 0x12d650
+  nop
+  lw $ra, 12($sp)
+  addiu $sp, $sp, 16
+  lui $at, 0x40cc
+  ori $at, $at, 0xcccd
+  mtc1 $at, $f1
+  lui $t1, 0x6e
+  lwc1 $f2, -0x39c4($t1)
+  div.s $f1, $f1, $f2
+  jr $ra
+  add.s $f0, $f0, $f1
+c_nopad:
   j 0x12d650
   nop
 
@@ -302,6 +373,51 @@ w_tab:
   add.s $f1, $f1, $f0
   cvt.w.s $f0, $f1
   mfc1 $v1, $f0
+  addiu $t1, $zero, 0x2c
+  beq $t0, $t1, w_p
+  addiu $t1, $zero, 0x2e
+  beq $t0, $t1, w_p
+  addiu $t1, $zero, 0x21
+  beq $t0, $t1, w_p
+  addiu $t1, $zero, 0x3f
+  beq $t0, $t1, w_p
+  addiu $t1, $zero, 0x3a
+  beq $t0, $t1, w_p
+  addiu $t1, $zero, 0x3b
+  beq $t0, $t1, w_p
+  nop
+  b w_next
+  nop
+w_p:
+  blez $a1, w_next
+  nop
+  lbu $t2, 1($a0)
+  addiu $t1, $zero, 0x0
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0xa
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x20
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x2c
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x2e
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x21
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x3f
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x3a
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x3b
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x27
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x22
+  beq $t2, $t1, w_next
+  addiu $t1, $zero, 0x29
+  beq $t2, $t1, w_next
+  nop
+  addiu $v1, $v1, PADT
 w_next:
   bnez $a1, w_loop
   addiu $a0, $a0, 1
@@ -331,7 +447,7 @@ def assemble(code_off, npage):
         for k, v in sorted(subs.items(), key=lambda kv: -len(kv[0])): src = src.replace(k, str(v))
         enc, _ = ks.asm(src, 0)
         return bytes(enc)
-    probe = dict({k: 0 for k in VARS}, D_OBJ=0, D_RAW=0, D_SUB=0, NPAGE=npage, KW=KW, SUB_Y=SUB_Y)
+    probe = dict({k: 0 for k in VARS}, D_OBJ=0, D_RAW=0, D_SUB=0, NPAGE=npage, KW=KW, SUB_Y=SUB_Y, SUB_Y1=SUB_Y1, PADT=PADT)
     n = len(asm(probe))
     return n
 
@@ -341,7 +457,7 @@ def build(code_off, npage, raw_offs, sub_off):
     n = assemble(code_off, npage)
     d0 = code_off + ((n + 15) & ~15)
     subs = {k: d0 + 4 * i for i, k in enumerate(VARS)}
-    subs.update(D_OBJ=d0 + 32, D_RAW=d0 + 32 + 4 * npage, D_SUB=sub_off, NPAGE=npage, KW=KW, SUB_Y=SUB_Y)
+    subs.update(D_OBJ=d0 + 32, D_RAW=d0 + 32 + 4 * npage, D_SUB=sub_off, NPAGE=npage, KW=KW, SUB_Y=SUB_Y, SUB_Y1=SUB_Y1, PADT=PADT)
     assert d0 + 32 + 8 * npage < 0x7FFF and sub_off < 0x7FFF, '16비트 변위 넘음'
     src = ASM
     for k, v in sorted(subs.items(), key=lambda kv: -len(kv[0])): src = src.replace(k, str(v))

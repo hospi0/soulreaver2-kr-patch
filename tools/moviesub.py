@@ -25,7 +25,10 @@ FF = r'C:/claude/utils/ffmpeg-9.0.1-essentials_build/bin/ffmpeg.exe'
 FONT = r'C:\claude\utils\font\nanum-myeongjo\NanumMyeongjoExtraBold.ttf'
 W, H = 640, 480
 FPS = 30000 / 1001
-FS = 26; LINE = 32; STROKE = 3; MAXW = 590; BOTTOM = 458
+VIS = 464                 # ★게임은 480줄 중 가운데 448줄(16~463)만 보여 줌(12-17 실기 스샷: 둘째 줄 잘림)
+FS = 22; LINE = 25; STROKE = 2; MAXW = 590; BOTTOM = 452     # 12-17 하스피 «크기 줄이고 밑 빈 공간에» (예전 26·32·3·458)
+BAR = {'SR2INTRO': 408}   # 아래 검은 띠 시작 y(원본 실측 — 그림 71~407). 띠 있는 영상은 띠 가운데, 나머지는 BOTTOM 아래 정렬
+PAD_K = 0.6               # ★전프로젝트(12-17): 부호 뒤 공백 지운 자리에 부호 오른쪽 여백 = 공백 폭 × 0.6
 PUNCT = ',.!?…~:;'
 VBV_BITS = 112 * 16384
 
@@ -36,6 +39,7 @@ def cues():
         p = l.split('\t')
         ko = p[5].strip()
         if not ko or ko == '-': continue
+        ko = re.sub(r'\.{3,}', '…', ko)                                  # ★«...» → «…»(부호 여백 때 점 사이 안 벌어지게)
         # 부호 뒤 공백은 줄을 나눈 뒤 줄 안에서만 지운다(wrap) — 먼저 지우면 문장 경계에서 못 꺾음(«구나.더»)
         out.setdefault(p[0], []).append([float(p[1]), float(p[2]), ko])
     for mv, cs in out.items():
@@ -51,8 +55,19 @@ def font():
     return ImageFont.truetype(FONT, FS)
 
 
+def runs(s):
+    """부호 오른쪽 여백 — (조각, 뒤 여백) 목록. 줄 끝·연속 부호·공백 앞은 여백 없음"""
+    pad = font().getlength(' ') * PAD_K; out = []; cur = ''
+    for i, ch in enumerate(s):
+        cur += ch
+        nx = s[i + 1] if i + 1 < len(s) else ''
+        if ch in PUNCT and nx and nx != ' ' and nx not in PUNCT: out.append((cur, pad)); cur = ''
+    if cur: out.append((cur, 0))
+    return out
+
+
 def tw(s):
-    return font().getlength(s)
+    return sum(font().getlength(c) + p for c, p in runs(s))
 
 
 def nosp(line):
@@ -105,13 +120,17 @@ def pages(c):
     return out
 
 
-def render(lines):
-    """RGBA 640×480 (가운데·아래 정렬) — 비월 깜빡임 줄이려 알파 세로 1-2-1 흐림"""
+def render(lines, mv=''):
+    """RGBA 640×480 (가운데·아래 정렬, 띠 있는 영상은 띠 가운데) — 비월 깜빡임 줄이려 알파 세로 1-2-1 흐림"""
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    top = BOTTOM - LINE * len(lines)
+    asc = font().getbbox('한')[1]; gh = font().getbbox('한')[3] - asc        # 글자 잉크 위 어긋남·높이
+    block = LINE * (len(lines) - 1) + gh
+    if mv in BAR: top = BAR[mv] + (VIS - 4 - BAR[mv] - block) / 2 - asc
+    else: top = BOTTOM - block - asc
     for k, s in enumerate(lines):
         x = (W - tw(s)) / 2; y = top + k * LINE
-        d.text((x, y), s, font=font(), fill=(255, 255, 255, 255), stroke_width=STROKE, stroke_fill=(0, 0, 0, 255))
+        for c, p in runs(s):
+            d.text((x, y), c, font=font(), fill=(255, 255, 255, 255), stroke_width=STROKE, stroke_fill=(0, 0, 0, 255)); x += font().getlength(c) + p
     a = np.asarray(im).astype(np.float32)
     al = a[..., 3]
     al = np.concatenate([al[:1], al, al[-1:]])
@@ -129,7 +148,7 @@ def rgb2yuv(rgb):
 
 @functools.lru_cache(None)
 def overlay_planes(key):
-    a = render(list(key))
+    a = render(list(key[1]), key[0])
     al = a[..., 3] / 255
     y, u, v = rgb2yuv(a[..., :3])
     al2 = al.reshape(H // 2, 2, W // 2, 2).mean((1, 3))
@@ -207,7 +226,7 @@ def build(mv, cs, outdir):
     for c in cs:
         for t0, t1, ls in pages(c):
             for d in range(int(round(t0 * FPS)), min(total, int(round(t1 * FPS)))):
-                show[d] = tuple(ls)
+                show[d] = (mv, tuple(ls))
     mark = [any(d in show for d in range(g[2], g[2] + g[3])) for g in G]
     segs = []; k = 0
     while k < len(G):
@@ -216,30 +235,34 @@ def build(mv, cs, outdir):
             while j + 1 < len(G) and mark[j + 1]: j += 1
             segs.append((k, j)); k = j + 1
         else: k += 1
-    new = bytearray(); last = 0; worst = 0
+    new = bytearray(); last = 0; worst = 0; qs = []
     tmp = tempfile.mkdtemp(prefix='sr2mv_')
+    import moviesub_gop as MG                                # 12-17: GOP 하나씩 원본 크기에 맞춤(데이터가 소리보다 늦게 오지 않게)
+    done = -1
     for k, j in segs:
-        a, b = G[k][0], G[j][1]; d0 = G[k][2]; n = sum(g[3] for g in G[k:j + 1])
+        while True:
+            a, b = G[k][0], G[j][1]; d0 = G[k][2]; n = sum(g[3] for g in G[k:j + 1])
+            fr = decode(es[a:b], n, tmp)
+            fr = [apply(f, show[d0 + i]) if (d0 + i) in show else f for i, f in enumerate(fr)]
+            jobs = [(fr[g[2] - d0:g[2] - d0 + g[3]], es[g[0]:g[1]]) for g in G[k:j + 1]]
+            T = MG.budget(jobs, il)
+            if T: break
+            nxt = next((x for x, _ in segs if x > j), len(G))          # 자리 모자람 → 앞(안 되면 뒤) GOP 까지 넓혀 빌림
+            if k - 1 > done: k -= 1
+            elif j + 1 < nxt: j += 1
+            else: sys.exit('⛔ %s GOP %d~%d 자리 못 빌림' % (mv, k, j))
         new += es[last:a]
-        fr = decode(es[a:b], n, tmp)
-        fr = [apply(f, show[d0 + i]) if (d0 + i) in show else f for i, f in enumerate(fr)]
-        kbps = (b - a) * 8 / (n / FPS) / 1000
-        for fac in (0.92, 0.8, 0.68, 0.56, 0.45):
-            enc = encode(fr, int(kbps * fac), il, tmp)
-            assert enc.count(b'\x00\x00\x01\x00') == n, '그림 수 다름'
-            if len(enc) <= b - a: break
-        else:
-            sys.exit('⛔ %s GOP %d~%d 크기 못 맞춤' % (mv, k, j))
-        worst = min(worst or 1, fac)
-        new += enc + b'\x00' * (b - a - len(enc)); last = b
+        for e, fac, q in MG.fit_all(jobs, il, T):
+            new += e; worst = min(worst or 1, fac); qs.append(q)
+        last = b; done = j
     new += es[last:]
     assert len(new) == len(es)
     out, cap, ln = R.remux(src, bytes(new))
     os.makedirs(outdir, exist_ok=True)
     open(os.path.join(outdir, mv + '.PSS'), 'wb').write(out)
     nf = sum(G[j][2] + G[j][3] - G[k][2] for k, j in segs)
-    print('%-9s 자막 %3d · GOP %d/%d 다시 인코딩(%d 그림) · 최저 비율 %.2f · 크기 같음 %s' %
-          (mv, len(cs), sum(mark), len(G), nf, worst, len(out) == len(src)))
+    print('%-9s 자막 %3d · GOP %d/%d 다시 인코딩(%d 그림) · 최저 비율 %.2f · 양자화 중앙 %.1f 최대 %.1f · 크기 같음 %s' %
+          (mv, len(cs), sum(mark), len(G), nf, worst, float(np.median(qs)), max(qs), len(out) == len(src)))
     return out
 
 
